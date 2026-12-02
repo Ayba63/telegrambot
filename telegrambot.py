@@ -1,7 +1,7 @@
 import asyncio
 import os
 
-from aiogram import Bot, Dispatcher
+from aiogram import Bot, Dispatcher, Router
 from aiogram.filters import Command, CommandStart
 from aiogram.types import Message
 from dotenv import load_dotenv
@@ -17,7 +17,33 @@ def load_token() -> str:
     return token.strip()
 
 
+feedback_router = Router()
 dp = Dispatcher()
+
+# Подключаем роутер до общего обработчика сообщений
+dp.include_router(feedback_router)
+
+
+@feedback_router.message(
+    lambda message: message.text is not None
+    and message.text.casefold().startswith("отзыв:")
+)
+async def feedback_handler(message: Message) -> None:
+    feedback_text = message.text[len("отзыв:"):].strip()
+
+    if not feedback_text:
+        await message.answer("Отзыв принят, но вы не добавили его текст.")
+        return
+
+    await message.answer(f"Отзыв принят:\n{feedback_text}")
+
+
+@feedback_router.message(
+    lambda message: message.text is not None
+    and message.text.casefold() == "спасибо"
+)
+async def thanks_handler(message: Message) -> None:
+    await message.answer("Пожалуйста! 😊")
 
 
 @dp.message(CommandStart())
@@ -26,7 +52,8 @@ async def start_handler(message: Message) -> None:
     await message.answer(
         f"Привет, {name}! Я учебный бот на aiogram.\n"
         "Напишите любое сообщение — я отвечу.\n"
-        "Команды: /help, /about, /contact"
+        "Команды: /help, /about, /contact\n"
+        "Для отзыва напишите: отзыв: ваш текст"
     )
 
 
@@ -37,7 +64,8 @@ async def help_handler(message: Message) -> None:
         "/start — начать\n"
         "/help — помощь\n"
         "/about — о боте\n"
-        "/contact — контакты"
+        "/contact — контакты\n"
+        "Отзыв отправляется так: отзыв: ваш текст"
     )
 
 
@@ -45,7 +73,7 @@ async def help_handler(message: Message) -> None:
 async def about_handler(message: Message) -> None:
     await message.answer(
         "Я учебный Telegram-бот на Python и aiogram. "
-        "Пока я умею отвечать на команды и повторять текстовые сообщения."
+        "Пока я умею отвечать на команды, принимать отзывы и повторять текстовые сообщения."
     )
 
 
