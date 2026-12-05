@@ -1,9 +1,14 @@
 import asyncio
 import os
 
-from aiogram import Bot, Dispatcher, Router
-from aiogram.filters import Command, CommandStart
-from aiogram.types import Message
+from aiogram import Bot, Dispatcher
+from aiogram.filters import CommandStart
+from aiogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+)
 from dotenv import load_dotenv
 
 
@@ -17,81 +22,119 @@ def load_token() -> str:
     return token.strip()
 
 
-feedback_router = Router()
 dp = Dispatcher()
 
-# Подключаем роутер до общего обработчика сообщений
-dp.include_router(feedback_router)
+
+# Главное меню
+def main_menu() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="📚 Курсы", callback_data="courses")],
+            [InlineKeyboardButton(text="🗓️ Расписание", callback_data="schedule")],
+            [InlineKeyboardButton(text="👩‍🏫 Преподаватели", callback_data="teachers")],
+            [InlineKeyboardButton(text="📞 Контакты", callback_data="contacts")],
+        ]
+    )
 
 
-@feedback_router.message(
-    lambda message: message.text is not None
-    and message.text.casefold().startswith("отзыв:")
-)
-async def feedback_handler(message: Message) -> None:
-    feedback_text = message.text[len("отзыв:"):].strip()
-
-    if not feedback_text:
-        await message.answer("Отзыв принят, но вы не добавили его текст.")
-        return
-
-    await message.answer(f"Отзыв принят:\n{feedback_text}")
+# Кнопка возврата в главное меню
+def back_to_menu() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="⬅️ В меню", callback_data="menu")]
+        ]
+    )
 
 
-@feedback_router.message(
-    lambda message: message.text is not None
-    and message.text.casefold() == "спасибо"
-)
-async def thanks_handler(message: Message) -> None:
-    await message.answer("Пожалуйста! 😊")
+# Каталог курсов
+def courses_menu() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="Python", callback_data="course_python")],
+            [InlineKeyboardButton(text="Веб-разработка", callback_data="course_web")],
+            [InlineKeyboardButton(text="⬅️ В меню", callback_data="menu")],
+        ]
+    )
 
 
 @dp.message(CommandStart())
 async def start_handler(message: Message) -> None:
-    name = message.from_user.first_name if message.from_user else "друг"
-    await message.answer(
-        f"Привет, {name}! Я учебный бот на aiogram.\n"
-        "Напишите любое сообщение — я отвечу.\n"
-        "Команды: /help, /about, /contact\n"
-        "Для отзыва напишите: отзыв: ваш текст"
-    )
+    await message.answer("Выберите раздел:", reply_markup=main_menu())
 
 
-@dp.message(Command("help"))
-async def help_handler(message: Message) -> None:
-    await message.answer(
-        "Доступные команды:\n"
-        "/start — начать\n"
-        "/help — помощь\n"
-        "/about — о боте\n"
-        "/contact — контакты\n"
-        "Отзыв отправляется так: отзыв: ваш текст"
-    )
+@dp.callback_query()
+async def callback_handler(callback: CallbackQuery) -> None:
+    data = callback.data
 
-
-@dp.message(Command("about"))
-async def about_handler(message: Message) -> None:
-    await message.answer(
-        "Я учебный Telegram-бот на Python и aiogram. "
-        "Пока я умею отвечать на команды, принимать отзывы и повторять текстовые сообщения."
-    )
-
-
-@dp.message(Command("contact"))
-async def contact_handler(message: Message) -> None:
-    await message.answer(
-        "Связаться с автором бота можно по адресу: example@example.com"
-    )
-
-
-@dp.message()
-async def echo_handler(message: Message) -> None:
-    if message.text:
-        await message.answer(f"Получил текст: {message.text}")
-    else:
-        await message.answer(
-            "Пока умею отвечать только на текстовые сообщения."
+    if data == "menu":
+        await callback.answer()
+        await callback.message.edit_text(
+            "Главное меню. Выберите раздел:",
+            reply_markup=main_menu(),
         )
+
+    elif data == "courses":
+        await callback.answer()
+        await callback.message.edit_text(
+            "Наши курсы:",
+            reply_markup=courses_menu(),
+        )
+
+    elif data == "course_python":
+        await callback.answer()
+        await callback.message.edit_text(
+            "Курс Python\n\n"
+            "Основы Python, работа с переменными, условиями, циклами "
+            "и создание первых программ.",
+            reply_markup=InlineKeyboardMarkup(
+                inline_keyboard=[
+                    [InlineKeyboardButton(text="⬅️ К курсам", callback_data="courses")]
+                ]
+            ),
+        )
+
+    elif data == "course_web":
+        await callback.answer()
+        await callback.message.edit_text(
+            "Курс «Веб-разработка»\n\n"
+            "Основы HTML, CSS и JavaScript. Вы научитесь создавать "
+            "и оформлять простые веб-страницы.",
+            reply_markup=InlineKeyboardMarkup(
+                inline_keyboard=[
+                    [InlineKeyboardButton(text="⬅️ К курсам", callback_data="courses")]
+                ]
+            ),
+        )
+
+    elif data == "schedule":
+        await callback.answer()
+        await callback.message.edit_text(
+            "Расписание\n\nЗанятия проходят по будням. "
+            "Актуальное расписание уточняйте у администратора.",
+            reply_markup=back_to_menu(),
+        )
+
+    elif data == "teachers":
+        await callback.answer()
+        await callback.message.edit_text(
+            "Преподаватели\n\nНаши преподаватели помогут освоить "
+            "материал и ответят на вопросы.",
+            reply_markup=back_to_menu(),
+        )
+
+    elif data == "contacts":
+        await callback.answer(
+            "Напишите нам: example@example.com",
+            show_alert=True,
+        )
+        await callback.message.edit_text(
+            "Контакты\n\nСвязаться с нами можно по адресу "
+            "example@example.com.",
+            reply_markup=back_to_menu(),
+        )
+
+    else:
+        await callback.answer("Действие не найдено", show_alert=True)
 
 
 async def main() -> None:
